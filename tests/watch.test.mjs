@@ -17,6 +17,56 @@ const brand = {
 const check = (title, description = "", seller = "") =>
   classify(brand, { title, description, seller });
 
+test("El audiolibro sobre Chanel se descarta para las clases 3, 18 y 25", () => {
+  const chanel = exampleBrands.find((b) => b.name === "Chanel");
+  assert.equal(chanel.classes, "3, 18, 25");
+  const listing = {
+    title:
+      "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible)",
+    description: "",
+  };
+  const result = classify(chanel, listing);
+  assert.equal(result.classification, "No infracción");
+  assert.equal(result.priority, null);
+  assert.equal(result.score, 0);
+  assert.match(
+    result.signals.join(" "),
+    /editorial.*(?:audio|audible).*16 ni 41/i,
+  );
+
+  const withCopySignal = {
+    ...listing,
+    description: "La obra analiza el comercio de réplicas.",
+  };
+  assert.equal(classify(chanel, withCopySignal).priority, null);
+  for (const classes of ["3, 16", "18, 41"]) {
+    assert.equal(
+      classify({ ...chanel, classes }, withCopySignal).priority,
+      "Alta",
+    );
+  }
+});
+
+test("Los formatos y créditos editoriales se distinguen de los artículos de edición limitada", () => {
+  for (const description of [
+    "Libros",
+    "Película sobre Vértice Norte",
+    "Autor: Ana Ruiz",
+    "Editorial: Taller",
+  ]) {
+    assert.equal(
+      check("La historia de Vértice Norte", description).classification,
+      "No infracción",
+    );
+  }
+  for (const title of [
+    "Bolsa Vértice Norte para libros",
+    "Perfume de autor Vértice Norte, edición limitada",
+  ]) {
+    assert.equal(check(title).classification, "Uso idéntico");
+  }
+});
+
 test("La coincidencia respeta palabras completas, acentos y vendedores autorizados", () => {
   assert.equal(check("Vértice Nortes").classification, "No infracción");
   assert.equal(check("VERTICE NORTE").classification, "Uso idéntico");
