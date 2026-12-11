@@ -112,22 +112,33 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
     const result = await res.json();
     await page
       .getByRole("status")
-      .filter({ hasText: result.nuevos + " nuevos de 10" })
+      .filter({ hasText: result.nuevos + " nuevos de 11" })
       .waitFor();
     return result;
   }
   async function assertPanel() {
     await page
       .locator(".finding")
-      .filter({ hasText: "Nike Demo réplica" })
+      .filter({ hasText: "Jersey Nike Demo" })
       .waitFor();
     assert.equal(await page.locator(".finding").count(), 5);
     assert.deepEqual(await page.locator(".metric strong").allTextContents(), [
       "5",
+      "1",
       "5",
-      "5",
-      "5",
+      "6",
     ]);
+    assert.match(
+      await page.locator(".finding").first().innerText(),
+      /Bolsas Chanel Clon/,
+    );
+    assert.match(
+      await page
+        .locator(".finding")
+        .filter({ hasText: "Jersey Nike Demo" })
+        .innerText(),
+      /Baja/,
+    );
     assert.doesNotMatch(
       await page.locator(".last-run b").innerText(),
       /Sin ejecutar/,
@@ -135,15 +146,21 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
   }
 
   const first = await scan();
-  assert.equal(first.nuevos, 10);
-  assert.equal(first.findings.length, 10);
+  assert.equal(first.nuevos, 11);
+  assert.equal(first.findings.length, 11);
   assert.equal(first.accionables, 5);
-  assert.equal(first.descartados, 5);
+  assert.equal(first.descartados, 6);
+  assert.ok(first.findings.every((item) => item.title !== "Amazon.com.mx"));
+  const jersey = first.findings.find(
+    (item) => item.title === "Jersey Nike Demo",
+  );
+  assert.equal(jersey.classification, "Uso idéntico");
+  assert.deepEqual(jersey.signals, ["La marca aparece en el título."]);
   await assertPanel();
   const date = await page.locator(".last-run b").innerText();
   await page
     .locator(".finding")
-    .filter({ hasText: "Nike Demo réplica" })
+    .filter({ hasText: "Jersey Nike Demo" })
     .click();
   await page.getByRole("dialog").waitFor();
   assert.match(await page.locator(".draft").inputValue(), /Nike Demo/);
@@ -153,7 +170,11 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
     .locator(".finding")
     .filter({ hasText: "Nike Demo de segunda mano" })
     .waitFor();
-  assert.equal(await page.locator(".finding").count(), 5);
+  assert.equal(await page.locator(".finding").count(), 6);
+  assert.equal(
+    await page.locator(".finding").filter({ hasText: "Amazon.com.mx" }).count(),
+    0,
+  );
   await page.reload();
   await page
     .locator(".finding")

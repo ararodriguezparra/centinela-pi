@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, validateBrands } from "../lib/rules.mjs";
+import { classify, isProductListing, validateBrands } from "../lib/rules.mjs";
 import { exampleBrands } from "../lib/examples.mjs";
 
 const brand = {
@@ -57,8 +57,55 @@ test("El riesgo adicional requiere indicios observables", () => {
     "Antes $1,200, ahora $250.",
     "Otro vendedor",
   );
-  assert.equal(discounted.priority, "Alta");
+  assert.equal(discounted.priority, "Media");
   assert.equal(discounted.signals.length, 3);
+});
+
+test("Solo los indicios de copia o semejanza dan prioridad alta", () => {
+  for (const text of [
+    "clon",
+    "réplica",
+    "dupe",
+    "inspirado en Vértice Norte",
+    "tipo Vértice Norte",
+    "copia",
+    "imitación",
+  ]) {
+    const result = check("Bolsa Vértice Norte", text);
+    assert.equal(result.priority, "Alta", text);
+    assert.ok(result.signals.length >= 2);
+  }
+  assert.equal(check("Bolsa Vértice Norte tipo bandolera").priority, "Baja");
+});
+
+test("Una ficha requiere título de producto y enlace de publicación", () => {
+  const url = "https://www.amazon.com.mx/dp/B0TEST0001";
+  for (const title of [
+    "Amazon.com.mx",
+    "Mercado Libre México",
+    "",
+    "...",
+    "Amazon México | Amazon.com.mx",
+    "Nike | Amazon.com.mx",
+    "Inicio",
+  ]) {
+    assert.equal(isProductListing({ title, url }, "Nike"), false, title);
+  }
+  const title = "Jersey Nike | Amazon.com.mx";
+  assert.equal(isProductListing({ title, url }, "Nike"), true);
+  for (const path of [
+    "https://www.amazon.com.mx/s?k=Nike",
+    "https://listado.mercadolibre.com.mx/jersey-nike",
+  ]) {
+    assert.equal(isProductListing({ title, url: path }, "Nike"), false);
+  }
+  for (const path of [
+    "https://articulo.mercadolibre.com.mx/MLM-123456-jersey",
+    "https://www.mercadolibre.com.mx/jersey/p/MLM123456",
+    "https://www.mercadolibre.com.mx/jersey/up/MLMU123456",
+  ]) {
+    assert.equal(isProductListing({ title, url: path }, "Nike"), true);
+  }
 });
 
 test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t) => {
@@ -98,7 +145,10 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
     const index = calls.push(body) - 1;
     return Response.json({
       results: Array.from({ length: body.max_results + 2 }, (_, j) => ({
-        url: "https://www.amazon.com.mx/item-" + index + "-" + j,
+        url:
+          "https://www.amazon.com.mx/dp/B0TEST" +
+          String(index).padStart(2, "0") +
+          String(j).padStart(2, "0"),
         title: body.query.split('"')[1] + " réplica",
         content: "Vendido por: Tienda de prueba.",
       })),

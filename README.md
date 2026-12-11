@@ -45,11 +45,12 @@ El botón envía la cartera del panel a `POST /api/search` y recibe los hallazgo
 
 Desde **Cartera de marcas** puedes agregar, editar y quitar marcas, clases, titulares y vendedores autorizados. Al abrir un hallazgo puedes consultar las señales, la fuente, el texto recuperado y el borrador copiable. La fecha de detección corresponde a la primera observación. La evidencia textual se actualiza si vuelve a aparecer el enlace.
 
+- Solo se cuentan fichas de producto con un título identificable. Las páginas de búsqueda, de tienda y los títulos genéricos como “Amazon.com.mx” se excluyen también al leer el historial.
 - Se compara la marca como palabras completas en el título y el extracto, ignorando acentos y mayúsculas. La ausencia de la marca o un vendedor identificado que coincide con la lista autorizada llevan el caso a **Descartados**.
 - Un título con “segunda mano”, “pre-loved” o “usado” pasa a **Uso descriptivo legítimo** cuando el texto solo describe la marca y carece de términos de imitación.
-- “Réplica” y “clon” activan **Posible falsificación**. “Inspirado”, “dupe” o “tipo” indican **Uso confuso**. Las demás coincidencias exactas activan **Uso idéntico**.
-- El puntaje parte de 2 si la marca aparece en el título y de 1 si solo aparece en el extracto. Suma 4 por posible falsificación, 1 por semejanza, 1 por vendedor identificado fuera de la lista y 2 si el texto compara “antes $…” y “ahora $…” con una rebaja de al menos 70 %. Un precio aislado carece de referencia para esta regla.
-- La prioridad es alta desde 5 puntos, media con 3 o 4 y baja con 1 o 2. Los indicios orientan la revisión humana. El borrador se copia para revisión y el envío queda en manos del titular.
+- “Réplica”, “copia”, “imitación” y “clon” activan **Posible falsificación**. “Inspirado”, “dupe” o “tipo” seguido de la marca indican **Uso confuso**. Las demás coincidencias exactas activan **Uso idéntico**.
+- El puntaje parte de 2 si la marca aparece en el título y de 1 si solo aparece en el extracto. Suma 4 por una señal de copia o semejanza en el título o el extracto, 1 por vendedor identificado fuera de la lista y 2 si el texto compara “antes $…” y “ahora $…” con una rebaja de al menos 70 %. Un precio aislado carece de referencia para esta regla.
+- La prioridad alta requiere una señal de copia o semejanza. En su ausencia el puntaje se limita a 4: prioridad media con 3 o 4 y baja con 1 o 2. Los indicios orientan la revisión humana. El borrador se copia para revisión y el envío queda en manos del titular.
 
 ## Persistencia
 
@@ -63,7 +64,7 @@ Para compartir el estado de forma duradera, ejecuta [el esquema SQL](supabase/sc
 
 El servidor envía una consulta por marca a Tavily con `search_depth: basic`, el nombre de la marca y los términos de imitación. Solicita hasta **20 resultados por marca**, con un **máximo de 60 por corrida**. Si hay más de tres marcas, reparte los 60 lugares de la forma más uniforme posible entre todas. Restringe las fuentes a `mercadolibre.com.mx` y `amazon.com.mx`. Valida el dominio devuelto, quita parámetros conocidos de seguimiento y agrupa enlaces repetidos. Una falla parcial se muestra en el resumen. Si fallan todas las consultas, se conserva la última corrida completada. [Referencia de Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search)
 
-La cobertura depende del índice web. Pueden faltar publicaciones recientes, aparecer páginas de categoría o recuperarse extractos desactualizados. El vendedor y el precio pueden estar ausentes. El extracto tampoco acredita autenticidad, titularidad ni una infracción jurídica. Antes de usar el borrador hay que abrir la publicación y verificar la evidencia y el alcance del registro.
+La cobertura depende del índice web. Pueden faltar publicaciones recientes o recuperarse extractos desactualizados. El vendedor y el precio pueden estar ausentes. El extracto tampoco acredita autenticidad, titularidad ni una infracción jurídica. Antes de usar el borrador hay que abrir la publicación y verificar la evidencia y el alcance del registro.
 
 ## Siguiente integración oficial
 

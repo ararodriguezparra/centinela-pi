@@ -60,7 +60,7 @@ test("El navegador conserva la primera detección, los dos modos y los cambios g
   const [sample, other] = examples(exampleBrands, first);
   const live = {
     ...sample,
-    url: "https://www.amazon.com.mx/prueba",
+    url: "https://www.amazon.com.mx/dp/B0TEST0001",
     example: false,
   };
   const next = {
@@ -72,7 +72,14 @@ test("El navegador conserva la primera detección, los dos modos y los cambios g
     {
       ...empty,
       lastRun: first,
-      findings: [live, { ...other, example: false }],
+      findings: [
+        live,
+        {
+          ...other,
+          url: "https://www.amazon.com.mx/dp/B0TEST0002",
+          example: false,
+        },
+      ],
     },
     storage,
   );
@@ -94,4 +101,42 @@ test("El navegador conserva la primera detección, los dos modos y los cambios g
   ]);
   const cloud = { ...empty, storage: "supabase" };
   assert.deepEqual(restorePanel(cloud, storage), cloud);
+});
+
+test("La recarga filtra páginas genéricas antiguas y reclasifica el jersey guardado", () => {
+  const lastRun = "2026-12-11T14:00:00.000Z";
+  const initial = {
+    brands: exampleBrands,
+    demo: false,
+    storage: "local",
+    lastRun: null,
+    findings: [],
+  };
+  const jersey = {
+    brandId: "nike",
+    title: "Jersey Nike",
+    description: "",
+    example: false,
+    url: "https://www.amazon.com.mx/dp/B0TEST0001",
+    detectedAt: lastRun,
+    score: 6,
+    priority: "Alta",
+    classification: "Posible falsificación",
+  };
+  const generic = {
+    ...jersey,
+    title: "Amazon.com.mx",
+    url: "https://www.amazon.com.mx/dp/B0TEST0002",
+  };
+  const storage = {
+    getItem: () =>
+      JSON.stringify({
+        brands: exampleBrands,
+        live: { lastRun, findings: [generic, jersey] },
+      }),
+  };
+  const panel = restorePanel(initial, storage);
+  assert.equal(panel.findings.length, 1);
+  assert.equal(panel.findings[0].priority, "Baja");
+  assert.equal(panel.findings[0].classification, "Uso idéntico");
 });
