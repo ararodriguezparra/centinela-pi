@@ -12,13 +12,15 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Abre [el panel local](http://localhost:3000). Con las variables vacías verás tres marcas ficticias y publicaciones de ejemplo. El botón **Vigilar ahora** simula una corrida en este modo. La primera ejecución registra los ejemplos y repetirla devuelve cero enlaces nuevos. Reinicia el servidor después de cambiar las variables.
+Abre [el panel local](http://localhost:3000). Con las variables vacías verás cinco marcas en la cartera de demostración (Carolina Herrera, Nike, Lululemon, Chanel y Pineda Covalin), con titular de ejemplo y publicaciones ficticias. El botón **Vigilar ahora** simula una corrida en este modo. La primera ejecución registra los ejemplos y repetirla devuelve cero enlaces nuevos. Reinicia el servidor después de cambiar las variables.
 
 ```sh
 pnpm test
 pnpm build
 pnpm start
 ```
+
+Para reproducir el caso de producción, ejecuta `pnpm build`, `pnpm exec playwright install chromium` y `pnpm test:e2e`. También puedes usar una instalación existente de Chrome con `CHROME_CHANNEL=chrome pnpm test:e2e`. La prueba utiliza respuestas simuladas de Tavily y dos instancias locales de Next.js con almacenamiento independiente.
 
 ## Variables de entorno
 
@@ -37,7 +39,7 @@ Importa el repositorio de GitHub en Vercel, selecciona el preset **Next.js**, de
 
 **Lunes, miércoles y viernes a las 8:00 a. m., hora de Ciudad de México.** En producción, Vercel invoca `GET /api/cron/vigilar` con el horario UTC `0 14 * * 1,3,5` de `vercel.json` y el encabezado `Authorization: Bearer <CRON_SECRET>`. En el plan Hobby, la invocación puede ocurrir dentro de la hora programada. En local, el horario se muestra como referencia y puedes invocar la ruta manualmente. [Cron en Vercel](https://vercel.com/docs/cron-jobs/manage-cron-jobs) · [Precisión por plan](https://vercel.com/docs/cron-jobs/usage-and-pricing)
 
-El botón hace `POST /api/search`. Ambas rutas ejecutan el mismo servicio y devuelven nuevos, total, accionables, descartados, marcas con error, fecha, modo de ejemplo y almacenamiento. Los enlaces repetidos conservan su primera fecha de detección. El histórico puede superar 60 enlaces al acumular varias corridas.
+El botón envía la cartera del panel a `POST /api/search` y recibe los hallazgos y la fecha en la misma respuesta. Con Supabase disponible, el servidor consulta la cartera compartida. Ambas rutas ejecutan el mismo servicio y devuelven nuevos, total, accionables, descartados, marcas con error, fecha, modo de ejemplo y almacenamiento. Los enlaces repetidos conservan su primera fecha de detección. El histórico puede superar 60 enlaces al acumular varias corridas.
 
 ## Cartera, evidencia y reglas
 
@@ -51,7 +53,9 @@ Desde **Cartera de marcas** puedes agregar, editar y quitar marcas, clases, titu
 
 ## Persistencia
 
-Sin Supabase, el servidor guarda la cartera, los hallazgos y las últimas corridas en `.centinela/estado.json` (ignorado por Git). En Vercel emplea el directorio temporal de la instancia. Este espacio puede perderse o diferir entre invocaciones, por lo que la deduplicación entre instancias requiere Supabase.
+Sin Supabase, el panel conserva la cartera, la última corrida y los hallazgos en el almacenamiento local del navegador. Al repetir la búsqueda, une los resultados por enlace y conserva la primera detección. Las corridas simuladas y reales tienen historiales separados. Borrar los datos del sitio elimina la copia del navegador.
+
+El servidor también guarda la cartera, los hallazgos y las últimas corridas en `.centinela/estado.json` (ignorado por Git). En Vercel emplea el directorio temporal de la instancia. Este espacio puede perderse o diferir entre invocaciones, por lo que el cron necesita Supabase para compartir de forma duradera la cartera editada y el historial entre instancias.
 
 Para compartir el estado de forma duradera, ejecuta [el esquema SQL](supabase/schema.sql) en el editor SQL de Supabase y configura ambas variables. La función de escritura bloquea la fila durante la actualización para que dos corridas simultáneas no cuenten dos veces un enlace. Solo el servicio del servidor tiene acceso a los datos. Ante una falla, la app usa almacenamiento local y puede mostrar la cartera de ejemplo. Los cambios locales hechos durante la falla permanecen en esa instancia y no se sincronizan automáticamente al recuperar la conexión.
 

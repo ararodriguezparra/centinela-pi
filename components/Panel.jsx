@@ -1,4 +1,11 @@
 "use client";
+import {
+  mergeFindings,
+  portfolioFindings,
+  rememberPanel,
+  restorePanel,
+} from "../lib/panel-state.mjs";
+import { validateBrands } from "../lib/rules.mjs";
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
@@ -357,6 +364,15 @@ export default function Panel({ initial }) {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
+  useEffect(() => {
+    if (initial.storage === "supabase") return;
+    try {
+      setData(restorePanel(initial, window.localStorage));
+    } catch {
+      notify("No se pudo recuperar la copia de este navegador.");
+    }
+  }, [initial]);
+
   const active = data.findings.filter((f) => f.priority),
     discarded = data.findings.filter((f) => !f.priority);
   const isDiscard = section === "descartados",
@@ -365,20 +381,45 @@ export default function Panel({ initial }) {
     (f) => !brandFilter || f.brandId === brandFilter,
   );
   const current = sections.find((s) => s.id === section);
-  async function refresh() {
-    const res = await fetch("/api/cartera", { cache: "no-store" });
-    if (!res.ok) throw new Error("No se pudo actualizar el panel.");
-    setData(await res.json());
+  function updatePanel(next, message, portfolioChanged = false) {
+    if (next.storage !== "supabase") {
+      try {
+        next = rememberPanel(next, window.localStorage, portfolioChanged);
+      } catch {
+        message +=
+          " El navegador no pudo guardar los cambios para la próxima visita.";
+      }
+    }
+    setData(next);
+    notify(message);
   }
+
   async function monitor() {
     run(true);
     notify("");
     try {
-      const res = await fetch("/api/search", { method: "POST" }),
-        result = await res.json();
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brands: data.brands,
+          knownUrls: data.lastRun ? data.findings.map((item) => item.url) : [],
+        }),
+      });
+      const result = await res.json();
       if (!res.ok) throw new Error(result.error);
-      await refresh();
-      notify(
+      const previous =
+        data.lastRun && data.demo === result.ejemplo ? data.findings : [];
+      const items = mergeFindings(previous, result.findings);
+      const next = {
+        brands: result.brands,
+        findings: portfolioFindings(result.brands, items),
+        lastRun: result.fecha,
+        demo: result.ejemplo,
+        storage: result.almacenamiento,
+      };
+      updatePanel(
+        next,
         (result.ejemplo ? "Simulación completada" : "Vigilancia completada") +
           " · " +
           result.nuevos +
@@ -402,9 +443,19 @@ export default function Panel({ initial }) {
       body: JSON.stringify({ brands }),
     });
     if (!res.ok) throw new Error((await res.json()).error);
-    await refresh();
+    const { storage } = await res.json();
+    brands = validateBrands(brands);
+    updatePanel(
+      {
+        ...data,
+        brands,
+        storage,
+        findings: portfolioFindings(brands, data.findings),
+      },
+      "Cartera actualizada.",
+      true,
+    );
     setBrandFilter("");
-    notify("Cartera actualizada.");
   }
   return (
     <div className="shell">
@@ -494,7 +545,7 @@ export default function Panel({ initial }) {
             {isPortfolio ? (
               <button
                 className="primary"
-                disabled={data.brands.length >= 10}
+                disabled={running || data.brands.length >= 10}
                 onClick={() =>
                   edit({
                     id: crypto.randomUUID(),
@@ -616,7 +667,11 @@ export default function Panel({ initial }) {
                     <dt>Vendedores autorizados</dt>
                     <dd>{b.sellers.join(", ") || "Ninguno registrado"}</dd>
                   </dl>
-                  <button className="secondary" onClick={() => edit(b)}>
+                  <button
+                    className="secondary"
+                    disabled={running}
+                    onClick={() => edit(b)}
+                  >
                     <Pencil size={14} />
                     Editar marca
                   </button>

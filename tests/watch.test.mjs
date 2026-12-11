@@ -6,7 +6,14 @@ import { join } from "node:path";
 import { classify, validateBrands } from "../lib/rules.mjs";
 import { exampleBrands } from "../lib/examples.mjs";
 
-const brand = exampleBrands[0];
+const brand = {
+  id: "vertice-prueba",
+  name: "Vértice Norte",
+  owner: "Titular de prueba",
+  classes: "18",
+  sellers: ["Tienda Vértice Norte"],
+  example: true,
+};
 const check = (title, description = "", seller = "") =>
   classify(brand, { title, description, seller });
 
@@ -24,7 +31,12 @@ test("La coincidencia respeta palabras completas, acentos y vendedores autorizad
 });
 
 test("Reventa descriptiva y expresiones de imitación se distinguen", () => {
-  for (const term of ["usada", "pre-loved", "segunda mano", "usada de tipo bandolera"])
+  for (const term of [
+    "usada",
+    "pre-loved",
+    "segunda mano",
+    "usada de tipo bandolera",
+  ])
     assert.equal(
       check("Bolsa Vértice Norte " + term).classification,
       "Uso descriptivo legítimo",
@@ -96,23 +108,34 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
   assert.equal(result.total, 60);
   assert.equal(result.nuevos, 60);
   assert.equal(result.ejemplo, false);
-  assert.equal(calls.length, 3);
-  assert.deepEqual(calls.map(c => c.max_results), [20, 20, 20]);
+  assert.equal(calls.length, exampleBrands.length);
+  assert.deepEqual(
+    calls.map((c) => c.max_results),
+    [12, 12, 12, 12, 12],
+  );
   const live = await dashboard();
   assert.equal(live.findings.length, 60);
   assert.ok(
     live.findings.every((f) => !f.example && f.seller === "Tienda de prueba"),
   );
   const { changeState } = await import("../lib/storage.mjs");
-  for (const quotas of [[20], [20, 20], [9, 9, 9, 9, 8, 8, 8]]) {
+  for (const quotas of [[20], [20, 20], [20, 20, 20], [9, 9, 9, 9, 8, 8, 8]]) {
     const brands = quotas.map((_, i) => ({
-      ...brand, id: "marca-" + i, name: "Marca de prueba " + i,
+      ...brand,
+      id: "marca-" + i,
+      name: "Marca de prueba " + i,
     }));
     await changeState({ type: "portfolio", brands });
     calls.length = 0;
     const scan = await runWatch();
-    assert.deepEqual(calls.map(c => c.max_results), quotas);
-    assert.equal(scan.total, quotas.reduce((sum, q) => sum + q, 0));
+    assert.deepEqual(
+      calls.map((c) => c.max_results),
+      quotas,
+    );
+    assert.equal(
+      scan.total,
+      quotas.reduce((sum, q) => sum + q, 0),
+    );
   }
   const lastSuccessful = (await dashboard()).lastRun;
   globalThis.fetch.mock.mockImplementation(
