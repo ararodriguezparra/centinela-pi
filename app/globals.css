@@ -15,7 +15,7 @@
   --radius-card: 18px;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04),
     0 6px 20px rgba(16, 24, 40, 0.06);
-  --accent-gradient: linear-gradient(90deg, var(--blue), var(--orange));
+  --accent-gradient: linear-gradient(100deg, var(--blue) 10%, #7456cf 56%, var(--orange));
 }
 * {
   box-sizing: border-box;
@@ -191,7 +191,7 @@ small {
   margin-top: 4px;
   font-weight: 400;
 }
-.lawgic {
+.sidebar-brand {
   border-top: 1px solid #1f2850;
   padding: 20px 9px;
   display: flex;
@@ -200,7 +200,7 @@ small {
   color: #e4e7f5;
   font-weight: 600;
 }
-.law-mark {
+.brand-monogram {
   font-weight: 900;
   letter-spacing: -6px;
   transform: skew(-8deg);
@@ -208,7 +208,7 @@ small {
   color: var(--lime);
   font-size: 21px;
 }
-.lawgic span:last-child {
+.sidebar-brand span:last-child {
   margin-left: auto;
   color: #a3abc9;
   font-size: 10px;
@@ -245,8 +245,9 @@ main {
   align-items: center;
   gap: 7px;
   color: #2f47e0;
-  background: var(--blue-soft);
-  border: 1px solid #d9dfff;
+  background: linear-gradient(var(--blue-soft), var(--blue-soft)) padding-box,
+    var(--accent-gradient) border-box;
+  border: 1px solid transparent;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 580;
@@ -287,11 +288,14 @@ h1 {
   letter-spacing: -1.65px;
   font-weight: 700;
 }
-.page-title h1 {
+.page-title h1::after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 3px;
   background: var(--accent-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 .page-title p {
   color: var(--muted);
@@ -312,12 +316,23 @@ h1 {
   white-space: nowrap;
 }
 .primary {
+  position: relative;
   background: var(--blue);
   border: 1px solid var(--blue);
   color: #ffffff;
   border-radius: 999px;
   padding-inline: 20px;
   box-shadow: 0 4px 12px rgba(61, 90, 254, 0.25);
+}
+.primary::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-gradient);
+  pointer-events: none;
 }
 .primary:hover {
   background: var(--blue-dark);
@@ -815,8 +830,9 @@ footer span:last-child {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--blue-soft);
-  border: 1px solid #d9dfff;
+  background: linear-gradient(var(--blue-soft), var(--blue-soft)) padding-box,
+    var(--accent-gradient) border-box;
+  border: 1px solid transparent;
   padding: 9px 13px;
   border-radius: 12px;
   margin-bottom: 14px;

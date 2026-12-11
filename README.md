@@ -1,6 +1,6 @@
 # Centinela PI
 
-Propuesta de función para Lawgic PI, construida en Next.js para un hackathon legal en México. Un titular puede tardar días en descubrir una publicación que usa su marca. Centinela PI consulta marketplaces, prioriza indicios y reúne el extracto, el enlace y un borrador para que una persona revise el caso antes de actuar.
+Aplicación de vigilancia de marcas construida en Next.js para un hackathon legal en México. Un titular puede tardar días en descubrir una publicación que usa su marca. Centinela PI consulta marketplaces, prioriza indicios y reúne el extracto, el enlace y un borrador para que una persona revise el caso antes de actuar.
 
 ## Ejecutar en local
 

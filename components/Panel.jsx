@@ -471,7 +471,7 @@ export default function Panel({ initial }) {
           <BrandMark />
           <span>
             Centinela <em>PI</em>
-            <small>Lawgic PI</small>
+            <small>Vigilancia de marcas</small>
           </span>
         </a>
         <div className="nav-label">Espacio de trabajo</div>
@@ -498,8 +498,8 @@ export default function Panel({ initial }) {
               México<small>Ciudad de México · UTC−6</small>
             </div>
           </div>
-          <div className="lawgic">
-            <span className="law-mark">∕∕</span> Lawgic PI{" "}
+          <div className="sidebar-brand">
+            <span className="brand-monogram" aria-hidden="true">∕∕</span> Centinela PI{" "}
             <span>Propuesta</span>
           </div>
         </div>
@@ -773,7 +773,7 @@ export default function Panel({ initial }) {
           <footer>
             <ShieldCheck size={15} />
             <span>La decisión final siempre es humana.</span>
-            <span>Centinela PI · Lawgic PI</span>
+            <span>Centinela PI</span>
           </footer>
         </div>
       </main>
