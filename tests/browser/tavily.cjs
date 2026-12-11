@@ -3,8 +3,11 @@ const nativeFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input.url || input.href;
   if (url !== "https://api.tavily.com/search") return nativeFetch(input, init);
-  const { query } = JSON.parse(init.body);
-  const brand = query.split('"')[1];
+  const { query, include_domains: domains } = JSON.parse(init.body);
+  const brand = query.replace(
+    / (?:clon |réplica )?(?:mercadolibre|amazon)\.com\.mx$/,
+    "",
+  );
   const products = {
     "Carolina Herrera": ["01", "Perfume Carolina Herrera de 100 ml"],
     "Nike Demo": ["02", "Jersey Nike Demo"],
@@ -19,20 +22,48 @@ globalThis.fetch = async (input, init) => {
     content: "Extracto de prueba.",
     url: productUrl + "01",
   };
-  const results = [
-    product,
-    {
-      title: brand + " de segunda mano",
-      content: "Producto usado.",
-      url: productUrl + "02",
-    },
-    { ...product, url: product.url + "?utm_source=test" },
-    {
-      title: "Amazon.com.mx",
-      content: brand + " réplica",
-      url: productUrl + "03",
-    },
-  ];
+  const used = {
+    title: brand + " de segunda mano",
+    content: "Producto usado.",
+    url: productUrl + "02",
+  };
+  const generic = {
+    title: "Amazon.com.mx",
+    content: brand + " réplica",
+    url: productUrl + "03",
+  };
+  if (query === brand + " amazon.com.mx") {
+    return Response.json({
+      results: brand === "Chanel" ? [used, generic] : [product, used, generic],
+    });
+  }
+  if (domains[0] === "mercadolibre.com.mx") {
+    const results =
+      brand === "Chanel" && query !== brand + " mercadolibre.com.mx"
+        ? [
+            {
+              ...product,
+              url:
+                "https://articulo.mercadolibre.com.mx/MLM-123456-bolsas?utm_source=" +
+                encodeURIComponent(query),
+            },
+          ]
+        : [];
+    return Response.json({ results });
+  }
+  if (brand === "Chanel") {
+    return Response.json({
+      results: [
+        {
+          title:
+            "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible): Hal Vaughan, Susan Denaker, Mark Deakins, Random House Audio: Amazon.com.mx: Libros",
+          content: "Un libro sobre Coco Chanel.",
+          url: productUrl + "05",
+        },
+      ],
+    });
+  }
+  const results = [{ ...product, url: product.url + "?utm_source=test" }];
   if (brand === "Lululemon") {
     results.push({
       title: "Tapete de yoga de corcho",

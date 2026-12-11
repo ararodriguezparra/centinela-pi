@@ -22,7 +22,7 @@ test("El audiolibro sobre Chanel se descarta para las clases 3, 18 y 25", () => 
   assert.equal(chanel.classes, "3, 18, 25");
   const listing = {
     title:
-      "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible)",
+      "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible): Hal Vaughan, Susan Denaker, Mark Deakins, Random House Audio: Amazon.com.mx: Libros",
     description: "",
   };
   const result = classify(chanel, listing);
@@ -31,7 +31,7 @@ test("El audiolibro sobre Chanel se descarta para las clases 3, 18 y 25", () => 
   assert.equal(result.score, 0);
   assert.match(
     result.signals.join(" "),
-    /editorial.*(?:audio|audible).*16 ni 41/i,
+    /editorial.*(?:edicion|audio|audible).*16 ni 41/i,
   );
 
   const withCopySignal = {
@@ -47,7 +47,7 @@ test("El audiolibro sobre Chanel se descarta para las clases 3, 18 y 25", () => 
   }
 });
 
-test("Los formatos y créditos editoriales se distinguen de los artículos de edición limitada", () => {
+test("Cualquier señal editorial activa el descarte fuera de las clases 16 y 41", () => {
   for (const description of [
     "Libros",
     "Película sobre Vértice Norte",
@@ -63,7 +63,7 @@ test("Los formatos y créditos editoriales se distinguen de los artículos de ed
     "Bolsa Vértice Norte para libros",
     "Perfume de autor Vértice Norte, edición limitada",
   ]) {
-    assert.equal(check(title).classification, "Uso idéntico");
+    assert.equal(check(title).classification, "No infracción");
   }
 });
 
@@ -168,6 +168,12 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
   const { runWatch, dashboard, listingLink } = await import("../lib/watch.mjs");
   assert.equal(listingLink("https://amazon.com.mx.example.invalid/a"), null);
   assert.equal(
+    listingLink("https://www.amazon.com.mx/dp/B000000001", [
+      "mercadolibre.com.mx",
+    ]),
+    null,
+  );
+  assert.equal(
     listingLink("https://www.amazon.com.mx/x/dp/B000000001/ref=x?tag=demo").url,
     "https://www.amazon.com.mx/dp/B000000001",
   );
@@ -188,38 +194,76 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
     assert.equal(url, "https://api.tavily.com/search");
     assert.equal(options.headers.Authorization, "Bearer fixture");
     assert.equal(body.search_depth, "basic");
-    assert.deepEqual(body.include_domains, [
-      "mercadolibre.com.mx",
-      "amazon.com.mx",
-    ]);
     const index = calls.push(body) - 1;
     return Response.json({
       results: Array.from({ length: body.max_results + 2 }, (_, j) => ({
         url:
-          "https://www.amazon.com.mx/dp/B0TEST" +
-          String(index).padStart(2, "0") +
-          String(j).padStart(2, "0"),
-        title: body.query.split('"')[1] + " réplica",
-        content: "Vendido por: Tienda de prueba.",
+          body.include_domains.length === 1 &&
+          body.include_domains[0] === "mercadolibre.com.mx"
+            ? `https://articulo.mercadolibre.com.mx/MLM-${100000 + index * 100 + j}-bolsa`
+            : "https://www.amazon.com.mx/dp/B0TEST" +
+              String(index).padStart(2, "0") +
+              String(j).padStart(2, "0"),
+        title:
+          body.query.replace(
+            / (?:clon |réplica )?(?:mercadolibre|amazon)\.com\.mx$/,
+            "",
+          ) + " réplica",
+        content: `Vendido por: Tienda de prueba. Consulta: ${body.query}`,
       })),
     });
   });
-  const result = await runWatch();
+  const result = await runWatch({ includeFindings: true });
   assert.equal(result.total, 60);
   assert.equal(result.nuevos, 60);
   assert.equal(result.ejemplo, false);
-  assert.equal(calls.length, exampleBrands.length);
-  assert.deepEqual(
-    calls.map((c) => c.max_results),
-    [12, 12, 12, 12, 12],
-  );
+  function checkQueries(brands, quotas) {
+    assert.equal(calls.length, brands.length * 5);
+    for (const [i, brand] of brands.entries()) {
+      const prefix = brand.name + " ";
+      const queries = calls.filter((c) => c.query.startsWith(prefix));
+      assert.deepEqual(
+        queries.map((c) => [c.query.slice(prefix.length), c.include_domains]),
+        [
+          ["mercadolibre.com.mx", ["mercadolibre.com.mx"]],
+          ["clon mercadolibre.com.mx", ["mercadolibre.com.mx"]],
+          ["réplica mercadolibre.com.mx", ["mercadolibre.com.mx"]],
+          ["amazon.com.mx", ["amazon.com.mx"]],
+          ["clon amazon.com.mx", ["amazon.com.mx"]],
+        ],
+      );
+      assert.ok(queries.every((c) => c.max_results > 0));
+      assert.equal(
+        queries.reduce((sum, c) => sum + c.max_results, 0),
+        quotas[i],
+      );
+    }
+  }
+  checkQueries(exampleBrands, [12, 12, 12, 12, 12]);
+  for (const brand of exampleBrands) {
+    const items = result.findings.filter((item) => item.brandId === brand.id);
+    const targeted = items.map((item) =>
+      / (clon|réplica) (amazon|mercadolibre)\.com\.mx$/.test(item.description),
+    );
+    assert.deepEqual(targeted, [
+      ...Array(8).fill(true),
+      ...Array(4).fill(false),
+    ]);
+  }
   const live = await dashboard();
   assert.equal(live.findings.length, 60);
   assert.ok(
     live.findings.every((f) => !f.example && f.seller === "Tienda de prueba"),
   );
   const { changeState } = await import("../lib/storage.mjs");
-  for (const quotas of [[20], [20, 20], [20, 20, 20], [9, 9, 9, 9, 8, 8, 8]]) {
+  for (const quotas of [
+    [],
+    [20],
+    [20, 20],
+    [20, 20, 20],
+    [9, 9, 9, 9, 8, 8, 8],
+    Array(10).fill(6),
+  ]) {
     const brands = quotas.map((_, i) => ({
       ...brand,
       id: "marca-" + i,
@@ -228,15 +272,21 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
     await changeState({ type: "portfolio", brands });
     calls.length = 0;
     const scan = await runWatch();
-    assert.deepEqual(
-      calls.map((c) => c.max_results),
-      quotas,
-    );
+    checkQueries(brands, quotas);
     assert.equal(
       scan.total,
       quotas.reduce((sum, q) => sum + q, 0),
     );
   }
+  globalThis.fetch.mock.mockImplementation(async (_, options) => {
+    const { query } = JSON.parse(options.body);
+    return query.endsWith(" clon amazon.com.mx")
+      ? Response.json({ results: [] })
+      : new Response(null, { status: 503 });
+  });
+  const partial = await runWatch();
+  assert.equal(partial.marcasFallidas, 10);
+  assert.equal(partial.total, 0);
   const lastSuccessful = (await dashboard()).lastRun;
   globalThis.fetch.mock.mockImplementation(
     async () => new Response(null, { status: 503 }),

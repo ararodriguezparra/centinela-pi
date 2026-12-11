@@ -112,7 +112,7 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
     const result = await res.json();
     await page
       .getByRole("status")
-      .filter({ hasText: result.nuevos + " nuevos de 11" })
+      .filter({ hasText: result.nuevos + " nuevos de 12" })
       .waitFor();
     return result;
   }
@@ -126,7 +126,7 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
       "5",
       "1",
       "5",
-      "6",
+      "7",
     ]);
     assert.match(
       await page.locator(".finding").first().innerText(),
@@ -146,10 +146,10 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
   }
 
   const first = await scan();
-  assert.equal(first.nuevos, 11);
-  assert.equal(first.findings.length, 11);
+  assert.equal(first.nuevos, 12);
+  assert.equal(first.findings.length, 12);
   assert.equal(first.accionables, 5);
-  assert.equal(first.descartados, 6);
+  assert.equal(first.descartados, 7);
   assert.ok(first.findings.every((item) => item.title !== "Amazon.com.mx"));
   const jersey = first.findings.find(
     (item) => item.title === "Jersey Nike Demo",
@@ -170,9 +170,18 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
     .locator(".finding")
     .filter({ hasText: "Nike Demo de segunda mano" })
     .waitFor();
-  assert.equal(await page.locator(".finding").count(), 6);
+  assert.equal(await page.locator(".finding").count(), 7);
+  const audiobook = page.locator(".finding").filter({
+    hasText:
+      "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible): Hal Vaughan, Susan Denaker, Mark Deakins, Random House Audio: Amazon.com.mx: Libros",
+  });
+  assert.match(await audiobook.innerText(), /No infracción/);
+  assert.match(await audiobook.innerText(), /Descartado/);
   assert.equal(
-    await page.locator(".finding").filter({ hasText: "Amazon.com.mx" }).count(),
+    await page
+      .locator(".finding")
+      .getByText("Amazon.com.mx", { exact: true })
+      .count(),
     0,
   );
   await page.reload();
