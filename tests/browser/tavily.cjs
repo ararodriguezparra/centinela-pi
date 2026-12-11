@@ -3,11 +3,12 @@ const nativeFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input.url || input.href;
   if (url !== "https://api.tavily.com/search") return nativeFetch(input, init);
-  const { query, include_domains: domains } = JSON.parse(init.body);
-  const brand = query.replace(
-    / (?:clon |réplica )?(?:mercadolibre|amazon)\.com\.mx$/,
-    "",
-  );
+  const {
+    query,
+    include_domains: domains,
+    max_results: limit,
+  } = JSON.parse(init.body);
+  const brand = query.split('"')[1];
   const products = {
     "Carolina Herrera": ["01", "Perfume Carolina Herrera de 100 ml"],
     "Nike Demo": ["02", "Jersey Nike Demo"],
@@ -16,60 +17,46 @@ globalThis.fetch = async (input, init) => {
     "Pineda Covalin": ["05", "Bolsa Pineda Covalin de seda"],
   };
   const [id, title] = products[brand];
-  const productUrl = "https://www.amazon.com.mx/dp/B0TEST" + id;
-  const product = {
+  const entry = (title, url) => ({
     title,
+    url,
     content: "Extracto de prueba.",
-    url: productUrl + "01",
-  };
-  const used = {
-    title: brand + " de segunda mano",
-    content: "Producto usado.",
-    url: productUrl + "02",
-  };
-  const generic = {
-    title: "Amazon.com.mx",
-    content: brand + " réplica",
-    url: productUrl + "03",
-  };
-  if (query === brand + " amazon.com.mx") {
-    return Response.json({
-      results: brand === "Chanel" ? [used, generic] : [product, used, generic],
-    });
+  });
+  let results;
+  if (domains[0] === "articulo.mercadolibre.com.mx") {
+    const path = "https://articulo.mercadolibre.com.mx/MLM-10" + id;
+    const slug = brand.toLowerCase().replaceAll(" ", "-");
+    const first = path + "01-" + slug;
+    const urlAsTitle = path + "02-" + slug + "-bolsa-de-viaje-_JM";
+    results = [
+      entry(
+        "Tienda oficial " + brand,
+        "https://www.mercadolibre.com.mx/tienda/" + slug,
+      ),
+      entry(title, first),
+      entry(title, first + "?tracking_id=fixture"),
+      entry(urlAsTitle, urlAsTitle),
+      entry("Mochila " + brand + " edición limitada", path + "03-mochila"),
+      entry("Funda usada " + brand, path + "04-funda"),
+    ];
+  } else {
+    const path = "https://www.amazon.com.mx/dp/B0TEST" + id;
+    const used = brand + " de segunda mano";
+    const last =
+      brand === "Chanel"
+        ? "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible): Hal Vaughan, Susan Denaker, Mark Deakins, Random House Audio: Amazon.com.mx: Libros"
+        : "Colección " + brand + " para viaje";
+    results = [
+      entry(
+        "Amazon.com.mx",
+        "https://www.amazon.com.mx/s?k=" + encodeURIComponent(brand),
+      ),
+      entry(used, path + "01"),
+      entry(used, path + "01?ref=busqueda"),
+      entry("Accesorio " + brand, path + "02"),
+      entry("Estuche de viaje sin marca", path + "03"),
+      entry(last, path + "04"),
+    ];
   }
-  if (domains[0] === "mercadolibre.com.mx") {
-    const results =
-      brand === "Chanel" && query !== brand + " mercadolibre.com.mx"
-        ? [
-            {
-              ...product,
-              url:
-                "https://articulo.mercadolibre.com.mx/MLM-123456-bolsas?utm_source=" +
-                encodeURIComponent(query),
-            },
-          ]
-        : [];
-    return Response.json({ results });
-  }
-  if (brand === "Chanel") {
-    return Response.json({
-      results: [
-        {
-          title:
-            "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible): Hal Vaughan, Susan Denaker, Mark Deakins, Random House Audio: Amazon.com.mx: Libros",
-          content: "Un libro sobre Coco Chanel.",
-          url: productUrl + "05",
-        },
-      ],
-    });
-  }
-  const results = [{ ...product, url: product.url + "?utm_source=test" }];
-  if (brand === "Lululemon") {
-    results.push({
-      title: "Tapete de yoga de corcho",
-      content: "Accesorio genérico.",
-      url: productUrl + "04",
-    });
-  }
-  return Response.json({ results });
+  return Response.json({ results: results.slice(0, limit) });
 };

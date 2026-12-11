@@ -112,7 +112,7 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
     const result = await res.json();
     await page
       .getByRole("status")
-      .filter({ hasText: result.nuevos + " nuevos de 12" })
+      .filter({ hasText: result.nuevos + " nuevos de 40" })
       .waitFor();
     return result;
   }
@@ -121,12 +121,12 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
       .locator(".finding")
       .filter({ hasText: "Jersey Nike Demo" })
       .waitFor();
-    assert.equal(await page.locator(".finding").count(), 5);
+    assert.equal(await page.locator(".finding").count(), 24);
     assert.deepEqual(await page.locator(".metric strong").allTextContents(), [
-      "5",
+      "24",
       "1",
       "5",
-      "7",
+      "16",
     ]);
     assert.match(
       await page.locator(".finding").first().innerText(),
@@ -146,10 +146,18 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
   }
 
   const first = await scan();
-  assert.equal(first.nuevos, 12);
-  assert.equal(first.findings.length, 12);
-  assert.equal(first.accionables, 5);
-  assert.equal(first.descartados, 7);
+  assert.equal(first.marcasFallidas, 0);
+  assert.equal(first.nuevos, 40);
+  assert.equal(new Set(first.findings.map((item) => item.url)).size, 40);
+  assert.ok(
+    first.findings.some(
+      (item) =>
+        item.title === "nike demo bolsa de viaje" && item.priority === "Baja",
+    ),
+  );
+  assert.equal(first.findings.length, 40);
+  assert.equal(first.accionables, 24);
+  assert.equal(first.descartados, 16);
   assert.ok(first.findings.every((item) => item.title !== "Amazon.com.mx"));
   const jersey = first.findings.find(
     (item) => item.title === "Jersey Nike Demo",
@@ -170,7 +178,7 @@ test("Vigilar, abrir evidencia, recargar y repetir entre instancias aisladas", a
     .locator(".finding")
     .filter({ hasText: "Nike Demo de segunda mano" })
     .waitFor();
-  assert.equal(await page.locator(".finding").count(), 7);
+  assert.equal(await page.locator(".finding").count(), 16);
   const audiobook = page.locator(".finding").filter({
     hasText:
       "Sleeping with the Enemy: Coco Chanel's Secret War (Edición audio Audible): Hal Vaughan, Susan Denaker, Mark Deakins, Random House Audio: Amazon.com.mx: Libros",

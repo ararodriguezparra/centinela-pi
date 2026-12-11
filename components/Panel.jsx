@@ -427,7 +427,7 @@ export default function Panel({ initial }) {
           result.total +
           " hallazgos." +
           (result.marcasFallidas
-            ? " Búsqueda incompleta en " + result.marcasFallidas + " marca(s)."
+            ? " Búsqueda incompleta. " + result.erroresBusqueda.join("; ")
             : ""),
       );
     } catch (e) {
@@ -499,8 +499,10 @@ export default function Panel({ initial }) {
             </div>
           </div>
           <div className="sidebar-brand">
-            <span className="brand-monogram" aria-hidden="true">∕∕</span> Centinela PI{" "}
-            <span>Propuesta</span>
+            <span className="brand-monogram" aria-hidden="true">
+              ∕∕
+            </span>{" "}
+            Centinela PI <span>Propuesta</span>
           </div>
         </div>
       </aside>

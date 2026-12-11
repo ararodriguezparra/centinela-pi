@@ -1,4 +1,4 @@
-import { runWatch } from "../../../lib/watch.mjs";
+import { runWatch, TavilyError } from "../../../lib/watch.mjs";
 import { validateBrands } from "../../../lib/rules.mjs";
 export const maxDuration = 60;
 export async function POST(request) {
@@ -28,11 +28,13 @@ export async function POST(request) {
     return Response.json(
       await runWatch({ browserBrands, knownUrls, includeFindings: true }),
     );
-  } catch {
+  } catch (e) {
     return Response.json(
       {
         error:
-          "No se pudo completar la búsqueda. Revisa la conexión y la configuración de Tavily.",
+          e instanceof TavilyError
+            ? e.message
+            : "No se pudo completar la búsqueda. Revisa la conexión y la configuración de Tavily.",
       },
       { status: 502 },
     );

@@ -47,7 +47,7 @@ test("El audiolibro sobre Chanel se descarta para las clases 3, 18 y 25", () => 
   }
 });
 
-test("Cualquier señal editorial activa el descarte fuera de las clases 16 y 41", () => {
+test("Una obra editorial se descarta sin ocultar mercancía de edición limitada", () => {
   for (const description of [
     "Libros",
     "Película sobre Vértice Norte",
@@ -63,7 +63,7 @@ test("Cualquier señal editorial activa el descarte fuera de las clases 16 y 41"
     "Bolsa Vértice Norte para libros",
     "Perfume de autor Vértice Norte, edición limitada",
   ]) {
-    assert.equal(check(title).classification, "No infracción");
+    assert.equal(check(title).classification, "Uso idéntico");
   }
 });
 
@@ -167,12 +167,7 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
   delete process.env.TAVILY_API_KEY;
   const { runWatch, dashboard, listingLink } = await import("../lib/watch.mjs");
   assert.equal(listingLink("https://amazon.com.mx.example.invalid/a"), null);
-  assert.equal(
-    listingLink("https://www.amazon.com.mx/dp/B000000001", [
-      "mercadolibre.com.mx",
-    ]),
-    null,
-  );
+  assert.equal(listingLink("https://www.amazon.com/dp/B000000001"), null);
   assert.equal(
     listingLink("https://www.amazon.com.mx/x/dp/B000000001/ref=x?tag=demo").url,
     "https://www.amazon.com.mx/dp/B000000001",
@@ -198,18 +193,13 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
     return Response.json({
       results: Array.from({ length: body.max_results + 2 }, (_, j) => ({
         url:
-          body.include_domains.length === 1 &&
-          body.include_domains[0] === "mercadolibre.com.mx"
+          body.include_domains[0] === "articulo.mercadolibre.com.mx"
             ? `https://articulo.mercadolibre.com.mx/MLM-${100000 + index * 100 + j}-bolsa`
             : "https://www.amazon.com.mx/dp/B0TEST" +
               String(index).padStart(2, "0") +
               String(j).padStart(2, "0"),
-        title:
-          body.query.replace(
-            / (?:clon |réplica )?(?:mercadolibre|amazon)\.com\.mx$/,
-            "",
-          ) + " réplica",
-        content: `Vendido por: Tienda de prueba. Consulta: ${body.query}`,
+        title: body.query.split('"')[1] + " réplica",
+        content: "Vendido por: Tienda de prueba.",
       })),
     });
   });
@@ -218,19 +208,23 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
   assert.equal(result.nuevos, 60);
   assert.equal(result.ejemplo, false);
   function checkQueries(brands, quotas) {
-    assert.equal(calls.length, brands.length * 5);
+    assert.equal(calls.length, brands.length * 2);
     for (const [i, brand] of brands.entries()) {
-      const prefix = brand.name + " ";
-      const queries = calls.filter((c) => c.query.startsWith(prefix));
+      const name = `"${brand.name}"`;
+      const queries = calls.filter((c) => c.query.startsWith(name));
       assert.deepEqual(
-        queries.map((c) => [c.query.slice(prefix.length), c.include_domains]),
+        queries.map((c) => [c.query, c.include_domains]),
         [
-          ["mercadolibre.com.mx", ["mercadolibre.com.mx"]],
-          ["clon mercadolibre.com.mx", ["mercadolibre.com.mx"]],
-          ["réplica mercadolibre.com.mx", ["mercadolibre.com.mx"]],
-          ["amazon.com.mx", ["amazon.com.mx"]],
-          ["clon amazon.com.mx", ["amazon.com.mx"]],
+          [name, ["articulo.mercadolibre.com.mx"]],
+          [
+            name + " (réplica OR inspirado OR dupe OR tipo OR clon)",
+            ["amazon.com.mx"],
+          ],
         ],
+      );
+      assert.deepEqual(
+        queries.map((c) => c.max_results),
+        [Math.ceil(quotas[i] / 2), Math.floor(quotas[i] / 2)],
       );
       assert.ok(queries.every((c) => c.max_results > 0));
       assert.equal(
@@ -240,16 +234,6 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
     }
   }
   checkQueries(exampleBrands, [12, 12, 12, 12, 12]);
-  for (const brand of exampleBrands) {
-    const items = result.findings.filter((item) => item.brandId === brand.id);
-    const targeted = items.map((item) =>
-      / (clon|réplica) (amazon|mercadolibre)\.com\.mx$/.test(item.description),
-    );
-    assert.deepEqual(targeted, [
-      ...Array(8).fill(true),
-      ...Array(4).fill(false),
-    ]);
-  }
   const live = await dashboard();
   assert.equal(live.findings.length, 60);
   assert.ok(
@@ -279,18 +263,22 @@ test("Búsqueda compartida, presupuesto global, origen y persistencia", async (t
     );
   }
   globalThis.fetch.mock.mockImplementation(async (_, options) => {
-    const { query } = JSON.parse(options.body);
-    return query.endsWith(" clon amazon.com.mx")
+    const { include_domains } = JSON.parse(options.body);
+    return include_domains[0] === "amazon.com.mx"
       ? Response.json({ results: [] })
-      : new Response(null, { status: 503 });
+      : new Response(null, { status: 429 });
   });
   const partial = await runWatch();
   assert.equal(partial.marcasFallidas, 10);
   assert.equal(partial.total, 0);
+  assert.equal(partial.erroresBusqueda.length, 10);
+  assert.ok(
+    partial.erroresBusqueda.every((message) => message.includes("HTTP 429")),
+  );
   const lastSuccessful = (await dashboard()).lastRun;
   globalThis.fetch.mock.mockImplementation(
     async () => new Response(null, { status: 503 }),
   );
-  await assert.rejects(runWatch(), /Tavily/);
+  await assert.rejects(runWatch(), /Tavily.*HTTP 503/);
   assert.equal((await dashboard()).lastRun, lastSuccessful);
 });
